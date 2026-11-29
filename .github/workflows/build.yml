@@ -1,0 +1,64 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ pkg-config libgtkmm-3.0-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build application
+        run: cmake --build build --target AndroidGamebox --parallel 2
+
+      - name: Package Linux release binary
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p release
+          tar -czf release/AndroidGamebox-linux-x86_64.tar.gz -C build AndroidGamebox
+
+      - name: Upload packaged binary
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-binary
+          path: release/AndroidGamebox-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build-linux
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged binary
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release-binary
+          path: release
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/AndroidGamebox-linux-x86_64.tar.gz --generate-notes
