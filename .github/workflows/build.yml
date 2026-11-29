@@ -31,19 +31,16 @@ jobs:
         run: cmake --build build --target AndroidGamebox --parallel 2
 
       - name: Package Linux release binary
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           mkdir -p release
           tar -czf release/AndroidGamebox-linux-x86_64.tar.gz -C build AndroidGamebox
 
       - name: Upload packaged binary
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: linux-release-binary
           path: release/AndroidGamebox-linux-x86_64.tar.gz
           if-no-files-found: error
-          retention-days: 1
 
   release:
     needs: build-linux
